@@ -81,7 +81,7 @@ surface. Either can be wrapped over the same internal loop.
 ## What `TraceExport` becomes
 
 A plugin that registers the `TraceExport` command, calls the iteration API, and formats each step.
-All four formats below are already implemented in the reference `src/` (today against x64dbg
+All five formats below are already implemented in the reference `src/` (today against x64dbg
 internals); on a public iteration API they move into the plugin unchanged:
 
 - **json** — one object per line (greppable), hex strings for 64-bit-safe values;
@@ -89,7 +89,10 @@ internals); on a public iteration API they move into the plugin unchanged:
 - **tenet** — the [Tenet](https://github.com/gaasedelen/tenet) text trace format (state before each
   instruction), loads directly in the Tenet IDA plugin;
 - **frinet** — the [Frinet](https://github.com/synacktiv/frinet) variant (a `slide=` header, then
-  IP + post-instruction effects per line; 64-bit only), indexed by frinet and opened in IDA.
+  IP + post-instruction effects per line; 64-bit only), indexed by frinet and opened in IDA;
+- **ftt** — binary, indexed, LZ4-compressed ([spec](docs/ftt.format.md)): one timeline per thread
+  synchronized by a global sequence number, register keyframes + strict deltas, memory snapshots,
+  so a reader rebuilds the state at any instant; also readable back as a source.
 
 Register and memory deltas map directly from each step, which is why the Tenet/Frinet targets are
 the ones that answer the "only trivial traces" concern: frinet indexes to ~2B instructions.
@@ -105,3 +108,5 @@ expose the already-initialized wrapper — open question for review.
 - Resolve the module for an address inside the API, or leave that to the caller (it's only valid
   when the trace matches the live debuggee)?
 - Is a Tenet emitter in-scope for the core plugin, or better as a separate plugin?
+- Should `.ftt` stay a plugin-side format, or become what the iteration API reads natively (it
+  already has random access, per-thread timelines and memory snapshots)?
