@@ -24,7 +24,7 @@ TraceExport <trace_file>, <output_file>[, json|csv|tenet|frinet|ftt[, slide]][, 
 - `thread=` — export only that thread's timeline (e.g. `thread=tid()`).
 - `snapshot=` — `ftt` only: instructions between two memory snapshots (default `.65536`).
 
-`$result` is set to the number of exported instructions. The command **does not need an active debuggee**, so it converts old traces and runs inside `headless.exe`.
+`$result` is set to the number of exported instructions, `$result1` and `$result2` to the intervals between the CPU time samples of the recorder and to those in which another thread executed code outside the trace (approximate order). The command **does not need an active debuggee**, so it converts old traces and runs inside `headless.exe`.
 
 ```
 StartTraceRecording "C:\traces\target.trace64"
@@ -47,7 +47,7 @@ Full command reference: [docs/TraceExport.command.md](docs/TraceExport.command.m
  "mem": [{"address": "0x625451F978", "size": 8, "old": "0x0", "new": "0x7FF757A81295"}]}
 ```
 
-`seq` is the position among the instructions of all threads (equal to `index` unless `thread=` is used); an instruction that follows one of another thread has a `switch` member (`{"from": thread, "timestamp": ...}`).
+`seq` is the position among the instructions of all threads (equal to `index` unless `thread=` is used); an instruction that follows one of another thread has a `switch` member (`{"from": thread, "timestamp": ...}`); one that follows a CPU time sample of the recorder (user block `0x82`) has a `cpu` member (`{"from": seq, "interval": ..., "outside": {thread: cycles}, "kernel": {thread: cycles}}`): the global order of that interval is exact when `outside` is empty.
 
 Addresses and values are **hex strings** (a 64-bit value does not fit a standard JSON number — `int(v, 16)` in Python).
 
@@ -66,7 +66,7 @@ Both emit one line per instruction, comma-separated `name=0xvalue` entries: the 
 
 The text formats are one timeline written front to back. `.ftt` ([spec](docs/ftt.format.md), reference writer and reader in [`src/ftt/ftt.h`](src/ftt/ftt.h)) is made for random access, backward as well as forward:
 
-- one timeline per thread, synchronized by a global sequence number, so every thread's state is known at any instant, with explicit context-switch markers;
+- one timeline per thread, synchronized by a global sequence number, so every thread's state is known at any instant, with explicit context-switch markers and, when the recorder sampled the threads, whether the order of each interval is exact (chunk kind 4, ignored by older readers);
 - strict deltas: a register keyframe per chunk, then only the registers that changed, and only memory content not already known;
 - memory snapshots at regular intervals (`snapshot=`), so the memory at any instant is rebuilt from the last snapshot plus a bounded replay;
 - LZ4-compressed chunks (x64dbg already ships `lz4.dll`) and an index at the end of the file;
